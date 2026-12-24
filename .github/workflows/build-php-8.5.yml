@@ -29,6 +29,7 @@ jobs:
           target: development
           platforms: linux/amd64
           build-args: PHP_VERSION=8.5
+          pull: true
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
