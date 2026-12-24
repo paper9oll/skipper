@@ -1,0 +1,51 @@
+services:
+  laravel.test:
+    image: ghcr.io/paper9oll/laravel-skipper:latest
+    volumes:
+      - '.:/app'
+    ports:
+      - '${APP_PORT:-80}:8000'
+      - '${VITE_PORT:-5173}:5173'
+    networks:
+      - sail
+    environment:
+      DB_CONNECTION: sqlsrv
+      DB_HOST: sqlsrv
+      DB_PORT: 1433
+      DB_DATABASE: '${DB_DATABASE}'
+      DB_USERNAME: '${DB_USERNAME}'
+      DB_PASSWORD: '${DB_PASSWORD}'
+      DB_ROOT_USERNAME: 'sa'
+      DB_ROOT_PASSWORD: '${DB_ROOT_PASSWORD}'
+      DB_ENCRYPT: '${DB_ENCRYPT:-yes}'
+      DB_TRUST_SERVER_CERTIFICATE: '${DB_TRUST_SERVER_CERTIFICATE:-true}'
+    depends_on:
+      sqlsrv:
+        condition: service_healthy
+
+  sqlsrv:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    environment:
+      MSSQL_SA_PASSWORD: '${DB_ROOT_PASSWORD}'
+      MSSQL_PID: EnterpriseDeveloper
+      ACCEPT_EULA: 'Y'
+    ports:
+      - '${DB_PORT:-1433}:1433'
+    volumes:
+      - 'sqlsrv:/var/opt/mssql'
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -d master -Q "SELECT 1" -b > /dev/null'
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - sail
+
+volumes:
+  sqlsrv:
+    driver: local
