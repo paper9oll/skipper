@@ -1,13 +1,6 @@
 services:
   laravel.test:
-    image: ghcr.io/paper9oll/laravel-skipper:latest
-    volumes:
-      - '.:/app'
-    ports:
-      - '${APP_PORT:-80}:8000'
-      - '${VITE_PORT:-5173}:5173'
-    networks:
-      - sail
+    image: ghcr.io/paper9oll/skipper:latest
     environment:
       DB_CONNECTION: sqlsrv
       DB_HOST: sqlsrv
@@ -19,12 +12,31 @@ services:
       DB_ROOT_PASSWORD: '${DB_ROOT_PASSWORD}'
       DB_ENCRYPT: '${DB_ENCRYPT:-yes}'
       DB_TRUST_SERVER_CERTIFICATE: '${DB_TRUST_SERVER_CERTIFICATE:-true}'
+    ports:
+      - '${APP_PORT:-80}:8000'
+      - '${VITE_PORT:-5173}:5173'
+    volumes:
+      - '.:/app'
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://127.0.0.1:8000/
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       sqlsrv:
         condition: service_healthy
+    networks:
+      - sail
+    restart: unless-stopped
 
   sqlsrv:
     image: mcr.microsoft.com/mssql/server:2025-latest
+    platform: linux/amd64
     environment:
       MSSQL_SA_PASSWORD: '${DB_ROOT_PASSWORD}'
       MSSQL_PID: EnterpriseDeveloper
@@ -45,6 +57,11 @@ services:
       start_period: 30s
     networks:
       - sail
+    restart: unless-stopped
+
+networks:
+  sail:
+    driver: bridge
 
 volumes:
   sqlsrv:
