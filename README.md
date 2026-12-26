@@ -4,74 +4,68 @@ Skipper is a FrankenPHP-based development image for Laravel with Microsoft SQL S
 
 ## Installation and setup
 
-> [!NOTE]
-> Start with an existing Laravel application. If you haven't created one yet, follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project). Run the steps below from your Laravel project's root directory.
+### Method 1
 
-### 1. Laravel Octane
+#### 1. Skipper installer
 
-Install [Laravel Octane](https://laravel.com/php/docs/octane) by running:
-
-```sh
-composer require laravel/octane --dev
-```
-
-> [!NOTE]
-> Laravel Octane is required to integrate the Laravel application with Skipper’s FrankenPHP runtime.
-
-> [!WARNING]
-> Only install Octane as a Composer dependency. Don't run `php artisan octane:install` or manually start an Octane server; Skipper manages the server setup and startup.
-
-### 2. Docker Compose
-
-Download [docker-compose.yml](https://raw.githubusercontent.com/paper9oll/laravel-skipper/main/docker-compose.yml) by running:
+Create a fresh Laravel application and start Skipper by running this from the directory where you want the project created:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/paper9oll/laravel-skipper/main/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/paper9oll/skipper/main/install.sh | sh -s -- my-app
 ```
 
-Alternatively, download the file in your browser and save it to your Laravel project.
+Replace `my-app` with the name of the new project.
 
-The Skipper image uses the rolling `:latest` tag, which runs PHP 8.5. To pin the image to a specific version, use `:php8.4` or `:php8.5`.
+The installer uses SQL Server 2025 by default. Add `--sql-server 2022` after the project name to use SQL Server 2022 instead.
 
-### 3. Configure `.env`
+> [!NOTE]
+> Changing an initialized SQL Server 2025 volume to SQL Server 2022 isn't a supported in-place downgrade and may make the existing data inaccessible. Please decide carefully if you want to use the `--sql-server 2022` option for a fresh install.
 
-Configure the SQL Server connection by replacing the database settings in the `.env` file with the following:
+#### 2. Docker Compose (Optional)
+
+The Skipper image uses the rolling `:latest` tag, which runs PHP 8.5. To pin the image to a specific version, stop the stack and change to use `:php8.4` or `:php8.5`.
+
+> [!NOTE]
+> The SQL Server image is AMD64-only. Keep `platform: linux/amd64` in the Compose file, regardless of your host's CPU architecture. It runs natively on AMD64 and through emulation on ARM64; removing it may prevent SQL Server from starting on ARM64.
+
+#### 3. Configure `.env` (Optional)
+
+Configure the application connection:
+
+```env
+APP_PORT=80
+VITE_PORT=5173
+```
+
+- Set `APP_PORT` to another port if port 80 is already in use on your host.
+- Set `VITE_PORT` to another port if port 5173 is already in use on your host.
+
+Configure the SQL Server connection:
 
 ```env
 DB_PORT=1433
 DB_DATABASE=laravel
 DB_USERNAME=laravel
-DB_PASSWORD=
-DB_ROOT_PASSWORD=
+DB_PASSWORD=YOUR-EXISTING-STRONG-PASSWORD
 
 DB_ENCRYPT=yes
 DB_TRUST_SERVER_CERTIFICATE=true
 ```
 
-- Set `DB_PASSWORD` to the password you want to use to log in to the database.
-- Set `DB_ROOT_PASSWORD` to the password you want to use for the root user.
-- Optionally, set `DB_PORT` to another port if port 1433 is already in use on your host.
-- Optionally, set `DB_DATABASE` to your preferred database name.
-- Optionally, set `DB_USERNAME` to your preferred username.
+- Update `DB_PASSWORD` to a strong password you want to use to log in to the database.
+- Set `DB_PORT` to another port if port 1433 is already in use on your host.
+- Set `DB_DATABASE` to your preferred database name.
+- Set `DB_USERNAME` to your preferred username.
 
 > [!WARNING]
-> **Password is required.** Set `DB_PASSWORD` and `DB_ROOT_PASSWORD` before starting the stack; neither can be left empty. Changing `DB_ROOT_PASSWORD` in `.env` does not change the `sa` password stored in an initialized SQL Server volume. To change that password, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver17#change-the-system-administrator-password).
+> **Password is required.** Stop the stack before updating `DB_PASSWORD`. Changing `DB_ROOT_PASSWORD` in `.env` does not change the `sa` password stored in an initialized SQL Server volume. To change that password, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver17&tabs=cli&pivots=cs1-bash#change-the-system-administrator-password-1).
 
-### 4. Configure `config/database.php`
-
-Update `config/database.php` by uncommenting the following lines in the `sqlsrv` connection to make `DB_ENCRYPT` and `DB_TRUST_SERVER_CERTIFICATE` take effect:
-
-```php
-'encrypt' => env('DB_ENCRYPT', 'yes'),
-'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
-```
-
-### 5. Laravel Sail (Optional)
+#### 4. Laravel Sail (Optional)
 
 Install [Laravel Sail](https://laravel.com/php/docs/sail) by running:
 
 ```sh
-composer require laravel/sail --dev
+docker compose exec laravel.test composer require laravel/sail --dev
 ```
 
 You can also set up a shell alias to run Sail commands more easily:
@@ -86,7 +80,131 @@ alias sail='sh $([ -f sail ] && echo sail || echo vendor/bin/sail)'
 > [!WARNING]
 > Don't run `php artisan sail:install` with this setup. It publishes Sail's default Compose configuration and updates `.env`, which can conflict with the Skipper Compose file and settings in this guide.
 
-### 6. Start the stack
+#### 5. Managing the stack
+
+The installer starts the stack automatically once setup is complete.
+
+To start the stack manually, run this from the Laravel project root:
+
+```sh
+docker compose up -d
+```
+
+> [!NOTE]
+> If you installed Sail, run `./vendor/bin/sail up -d` instead. If you also configured the alias above, you can use `sail up -d`.
+
+To stop the stack, run this from the Laravel project root:
+
+```sh
+docker compose down
+```
+
+> [!NOTE]
+> If you installed Sail, run `./vendor/bin/sail down` instead. If you also configured the alias above, you can use `sail down`.
+
+### Method 2
+
+> [!NOTE]
+> This method is for an existing Laravel application. If you haven't created one yet, use Skipper installer above or follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project). Run the steps below from your Laravel project's root directory.
+
+#### 1. Laravel Octane
+
+Install [Laravel Octane](https://laravel.com/php/docs/octane) by running:
+
+```sh
+composer require laravel/octane --dev
+```
+
+> [!NOTE]
+> Laravel Octane is required to integrate the Laravel application with Skipper’s FrankenPHP runtime.
+
+> [!WARNING]
+> Only install Octane as a Composer dependency. Don't run `php artisan octane:install` or manually start an Octane server; Skipper manages the server setup and startup.
+
+#### 2. Docker Compose
+
+Download [docker-compose.yml](https://raw.githubusercontent.com/paper9oll/skipper/main/docker-compose.yml) by running:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/paper9oll/skipper/main/docker-compose.yml -o docker-compose.yml
+```
+
+Alternatively, download the file in your browser and save it to your Laravel project.
+
+The Skipper image uses the rolling `:latest` tag, which runs PHP 8.5. To pin the image to a specific version, use `:php8.4` or `:php8.5`.
+
+The SQL Server image uses the `:2025-latest` tag, which runs SQL Server 2025. To use SQL Server 2022, use `:2022-latest`.
+
+> [!NOTE]
+> The SQL Server image is AMD64-only. Keep `platform: linux/amd64` in the Compose file, regardless of your host's CPU architecture. It runs natively on AMD64 and through emulation on ARM64; removing it may prevent SQL Server from starting on ARM64.
+
+> [!WARNING]
+> If you are using SQL Server 2022 with an initialized database volume, changing the tag to `:2025-latest` alone does not upgrade the initialized volume. To upgrade to SQL Server 2025, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/containers/deploy?view=sql-server-ver17#upgrade-sql-server-in-containers).
+
+#### 3. Configure `.env`
+
+Configure the application connection by adding the settings in the `.env` file with the following:
+
+```env
+APP_PORT=80
+VITE_PORT=5173
+```
+
+- Optionally, set `APP_PORT` to another port if port 80 is already in use on your host.
+- Optionally, set `VITE_PORT` to another port if port 5173 is already in use on your host.
+
+Configure the SQL Server connection by replacing the database settings in the `.env` file with the following:
+
+```env
+DB_PORT=1433
+DB_DATABASE=laravel
+DB_USERNAME=laravel
+DB_PASSWORD=
+DB_ROOT_PASSWORD=
+
+DB_ENCRYPT=yes
+DB_TRUST_SERVER_CERTIFICATE=true
+```
+
+- Set `DB_PASSWORD` to a strong password you want to use to log in to the database.
+- Set `DB_ROOT_PASSWORD` to a strong password you want to use for the root user.
+- Optionally, set `DB_PORT` to another port if port 1433 is already in use on your host.
+- Optionally, set `DB_DATABASE` to your preferred database name.
+- Optionally, set `DB_USERNAME` to your preferred username.
+
+> [!WARNING]
+> **Password is required.** Set `DB_PASSWORD` and `DB_ROOT_PASSWORD` before starting the stack; neither can be left empty. Changing `DB_ROOT_PASSWORD` in `.env` does not change the `sa` password stored in an initialized SQL Server volume. To change that password, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver17&tabs=cli&pivots=cs1-bash#change-the-system-administrator-password-1).
+
+#### 4. Configure `config/database.php`
+
+Update `config/database.php` by uncommenting the following lines in the `sqlsrv` connection to make `DB_ENCRYPT` and `DB_TRUST_SERVER_CERTIFICATE` take effect:
+
+```php
+'encrypt' => env('DB_ENCRYPT', 'yes'),
+'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE', 'false'),
+```
+
+#### 5. Laravel Sail (Optional)
+
+Install [Laravel Sail](https://laravel.com/php/docs/sail) by running:
+
+```sh
+docker compose exec laravel.test composer require laravel/sail --dev
+```
+
+You can also set up a shell alias to run Sail commands more easily:
+
+```sh
+alias sail='sh $([ -f sail ] && echo sail || echo vendor/bin/sail)'
+```
+
+> [!NOTE]
+> Use `php artisan sail:add` to add optional services to this Compose setup. Sail's CLI can also manage the stack and run commands in the app container. Keep `laravel.test` pointed at the Skipper image.
+
+> [!WARNING]
+> Don't run `php artisan sail:install` with this setup. It publishes Sail's default Compose configuration and updates `.env`, which can conflict with the Skipper Compose file and settings in this guide.
+
+#### 6. Start the stack
 
 From the root of your Laravel project, run:
 
@@ -100,3 +218,7 @@ docker compose up -d
 ## License
 
 This project is licensed under [MIT](LICENSE) and is provided without warranty.
+
+### Third-Party Notices
+
+This project includes third-party components that are subject to their own copyright and license terms. These terms are documented in [Third-Party Notices](THIRD_PARTY_NOTICES.md).
