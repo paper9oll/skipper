@@ -218,3 +218,7 @@ docker compose up -d
 ## License
 
 This project is licensed under [MIT](LICENSE) and is provided without warranty.
+
+### Third-Party Notices
+
+This project includes third-party components that are subject to their own copyright and license terms. These terms are documented in [Third-Party Notices](THIRD_PARTY_NOTICES.md).
