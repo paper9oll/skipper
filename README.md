@@ -58,7 +58,7 @@ DB_TRUST_SERVER_CERTIFICATE=true
 - Set `DB_USERNAME` to your preferred username.
 
 > [!WARNING]
-> **Password is required.** Stop the stack before updating `DB_PASSWORD`. Changing `DB_ROOT_PASSWORD` in `.env` does not change the `sa` password stored in an initialized SQL Server volume. To change that password, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver17#change-the-system-administrator-password).
+> **Password is required.** Stop the stack before updating `DB_PASSWORD`. Changing `DB_ROOT_PASSWORD` in `.env` does not change the `sa` password stored in an initialized SQL Server volume. To change that password, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver17&tabs=cli&pivots=cs1-bash#change-the-system-administrator-password-1).
 
 #### 4. Laravel Sail (Optional)
 
@@ -105,7 +105,7 @@ docker compose down
 ### Method 2
 
 > [!NOTE]
-> This method is for an existing Laravel application. If you haven't created one yet, use method 1 above or follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project). Run the steps below from your Laravel project's root directory.
+> This method is for an existing Laravel application. If you haven't created one yet, use Skipper installer above or follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project). Run the steps below from your Laravel project's root directory.
 
 #### 1. Laravel Octane
 
@@ -123,10 +123,10 @@ composer require laravel/octane --dev
 
 #### 2. Docker Compose
 
-Download [docker-compose.yml](https://raw.githubusercontent.com/paper9oll/laravel-skipper/main/docker-compose.yml) by running:
+Download [docker-compose.yml](https://raw.githubusercontent.com/paper9oll/skipper/main/docker-compose.yml) by running:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/paper9oll/laravel-skipper/main/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/paper9oll/skipper/main/docker-compose.yml -o docker-compose.yml
 ```
 
 Alternatively, download the file in your browser and save it to your Laravel project.
@@ -173,7 +173,7 @@ DB_TRUST_SERVER_CERTIFICATE=true
 - Optionally, set `DB_USERNAME` to your preferred username.
 
 > [!WARNING]
-> **Password is required.** Set `DB_PASSWORD` and `DB_ROOT_PASSWORD` before starting the stack; neither can be left empty. Changing `DB_ROOT_PASSWORD` in `.env` does not change the `sa` password stored in an initialized SQL Server volume. To change that password, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver17#change-the-system-administrator-password).
+> **Password is required.** Set `DB_PASSWORD` and `DB_ROOT_PASSWORD` before starting the stack; neither can be left empty. Changing `DB_ROOT_PASSWORD` in `.env` does not change the `sa` password stored in an initialized SQL Server volume. To change that password, follow [Microsoft's instructions](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker?view=sql-server-ver17&tabs=cli&pivots=cs1-bash#change-the-system-administrator-password-1).
 
 #### 4. Configure `config/database.php`
 
