@@ -327,9 +327,9 @@ cd "$project_dir"
 
 printf 'Installing Laravel Octane and building frontend assets...\n'
 docker compose run --rm --no-deps \
-    --entrypoint composer laravel.test require --dev laravel/octane
-docker compose run --rm --no-deps --entrypoint npm laravel.test install
-docker compose run --rm --no-deps --entrypoint npm laravel.test run build
+    --entrypoint composer laravel.test require --dev laravel/octane </dev/null
+docker compose run --rm --no-deps --entrypoint npm laravel.test install </dev/null
+docker compose run --rm --no-deps --entrypoint npm laravel.test run build </dev/null
 
 printf 'Starting SQL Server and waiting for it to become healthy...\n'
 docker compose up -d sqlsrv
@@ -359,7 +359,7 @@ done
 printf 'Running Laravel migrations against SQL Server...\n'
 docker compose run --rm --no-deps \
     --entrypoint /usr/local/bin/start-container \
-    laravel.test php artisan migrate --force
+    laravel.test php artisan migrate --force </dev/null
 
 printf 'Starting the Skipper application...\n'
 compose_log=$(mktemp)
