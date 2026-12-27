@@ -7,19 +7,21 @@ skipper_image="ghcr.io/paper9oll/skipper:latest"
 raw_base="https://raw.githubusercontent.com/paper9oll/skipper/main"
 app_name=${1:-}
 sql_server_version=2025
+php_version=8.5
 
 fail() {
     printf 'Error: %s\n' "$*" >&2
     exit 1
 }
 
-[ -n "$app_name" ] || fail "Usage: curl -fsSL $raw_base/install.sh | sh -s -- <app-name> [--sql-server 2022]"
+[ -n "$app_name" ] || fail "Usage: curl -fsSL $raw_base/install.sh | sh -s -- <app-name> [--sql-server 2022] [--php 8.4|8.5]"
 case "$app_name" in
     *[!A-Za-z0-9_-]*|-*|_* ) fail "Use a simple app name containing letters, digits, hyphens, or underscores." ;;
 esac
 
 shift
 sql_server_option_seen=0
+php_option_seen=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --sql-server)
@@ -32,11 +34,30 @@ while [ "$#" -gt 0 ]; do
             sql_server_option_seen=1
             shift 2
             ;;
+        --php)
+            [ "$php_option_seen" -eq 0 ] || fail "--php may only be specified once."
+            [ "$#" -ge 2 ] || fail "--php requires a version (8.4 or 8.5)."
+            case "$2" in
+                8.4|8.5) php_version=$2 ;;
+                *) fail "Unsupported PHP version: $2 (choose 8.4 or 8.5)." ;;
+            esac
+            php_option_seen=1
+            shift 2
+            ;;
         *)
             fail "Unknown option: $1"
             ;;
     esac
 done
+
+mssql_pid=EnterpriseDeveloper
+if [ "$sql_server_version" = 2022 ]; then
+    mssql_pid=Developer
+fi
+
+if [ "$php_option_seen" -eq 1 ]; then
+    skipper_image="ghcr.io/paper9oll/skipper:php$php_version"
+fi
 
 command -v docker >/dev/null 2>&1 || fail "Docker is required."
 command -v curl >/dev/null 2>&1 || fail "curl is required."
@@ -108,17 +129,26 @@ docker run --rm --pull=missing \
 
 printf 'Adding Skipper Compose configuration...\n'
 curl -fsSL "$raw_base/docker-compose.yml" -o "$project_dir/docker-compose.yml"
-if [ "$sql_server_version" = 2022 ]; then
+if [ "$sql_server_version" = 2022 ] || [ "$php_option_seen" -eq 1 ]; then
     compose_tmp="$project_dir/docker-compose.yml.tmp"
-    if ! sed 's|mcr.microsoft.com/mssql/server:2025-latest|mcr.microsoft.com/mssql/server:2022-latest|' \
+    if ! sed \
+        -e "s|ghcr.io/paper9oll/skipper:latest|$skipper_image|" \
+        -e "s|mcr.microsoft.com/mssql/server:2025-latest|mcr.microsoft.com/mssql/server:${sql_server_version}-latest|" \
+        -e "s|MSSQL_PID: EnterpriseDeveloper|MSSQL_PID: $mssql_pid|" \
         "$project_dir/docker-compose.yml" >"$compose_tmp"; then
         rm -f "$compose_tmp"
-        fail "Could not select SQL Server 2022 in docker-compose.yml."
+        fail "Could not select the requested images in docker-compose.yml."
     fi
-    if ! grep -Fq 'mcr.microsoft.com/mssql/server:2022-latest' "$compose_tmp" ||
+    if ! grep -Fq "$skipper_image" "$compose_tmp" ||
+        ! grep -Fq "mcr.microsoft.com/mssql/server:${sql_server_version}-latest" "$compose_tmp" ||
+        ! grep -Fq "MSSQL_PID: $mssql_pid" "$compose_tmp"; then
+        rm -f "$compose_tmp"
+        fail "Could not verify the requested image selection in docker-compose.yml."
+    fi
+    if [ "$sql_server_version" = 2022 ] &&
         grep -Fq 'mcr.microsoft.com/mssql/server:2025-latest' "$compose_tmp"; then
         rm -f "$compose_tmp"
-        fail "Could not verify the SQL Server image selection in docker-compose.yml."
+        fail "Could not verify the requested image selection in docker-compose.yml."
     fi
     mv "$compose_tmp" "$project_dir/docker-compose.yml"
 fi
@@ -328,7 +358,8 @@ done
 
 printf 'Running Laravel migrations against SQL Server...\n'
 docker compose run --rm --no-deps \
-    --entrypoint php laravel.test artisan migrate --force
+    --entrypoint /usr/local/bin/start-container \
+    laravel.test php artisan migrate --force
 
 printf 'Starting the Skipper application...\n'
 compose_log=$(mktemp)

@@ -16,14 +16,18 @@ curl -fsSL https://raw.githubusercontent.com/paper9oll/skipper/main/install.sh |
 
 Replace `my-app` with the name of the new project.
 
-The installer uses SQL Server 2025 by default. Add `--sql-server 2022` after the project name to use SQL Server 2022 instead.
+The installer uses PHP 8.5 and SQL Server 2025 by default. Add `--php 8.4` after the project name to use PHP 8.4, or `--sql-server 2022` to use SQL Server 2022. Both options can be used together:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/paper9oll/skipper/main/install.sh | sh -s -- my-app --php 8.4 --sql-server 2022
+```
 
 > [!NOTE]
 > Changing an initialized SQL Server 2025 volume to SQL Server 2022 isn't a supported in-place downgrade and may make the existing data inaccessible. Please decide carefully if you want to use the `--sql-server 2022` option for a fresh install.
 
 #### 2. Docker Compose (Optional)
 
-The Skipper image uses the rolling `:latest` tag, which runs PHP 8.5. To pin the image to a specific version, stop the stack and change to use `:php8.4` or `:php8.5`.
+The Skipper installer uses the rolling `:latest` tag, which runs PHP 8.5. To pin the image to a specific version, stop the stack and change to use `:php8.4` or `:php8.5`.
 
 > [!NOTE]
 > The SQL Server image is AMD64-only. Keep `platform: linux/amd64` in the Compose file, regardless of your host's CPU architecture. It runs natively on AMD64 and through emulation on ARM64; removing it may prevent SQL Server from starting on ARM64.
@@ -133,7 +137,7 @@ Alternatively, download the file in your browser and save it to your Laravel pro
 
 The Skipper image uses the rolling `:latest` tag, which runs PHP 8.5. To pin the image to a specific version, use `:php8.4` or `:php8.5`.
 
-The SQL Server image uses the `:2025-latest` tag, which runs SQL Server 2025. To use SQL Server 2022, use `:2022-latest`.
+The SQL Server image uses the `:2025-latest` tag, which runs SQL Server 2025. To use SQL Server 2022, use `:2022-latest` and set `MSSQL_PID` to `Developer`.
 
 > [!NOTE]
 > The SQL Server image is AMD64-only. Keep `platform: linux/amd64` in the Compose file, regardless of your host's CPU architecture. It runs natively on AMD64 and through emulation on ARM64; removing it may prevent SQL Server from starting on ARM64.
