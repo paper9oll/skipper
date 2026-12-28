@@ -7,6 +7,7 @@ ARG REDIS_VERSION=6.3.0
 
 WORKDIR /app
 
+COPY LICENSE /usr/share/doc/skipper/LICENSE
 COPY THIRD_PARTY_NOTICES.md /usr/share/doc/skipper/THIRD_PARTY_NOTICES.md
 
 ENV TZ=UTC
