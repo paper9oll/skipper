@@ -6,6 +6,9 @@ Skipper is a FrankenPHP-based development image for Laravel with Microsoft SQL S
 
 ### Method 1
 
+> [!NOTE]
+> This method creates a new Laravel application and sets up Skipper without requiring PHP or Composer to be installed on your host machine. If you already have a Laravel application, use Method 2 instead.
+
 #### 1. Skipper installer
 
 Create a fresh Laravel application and start Skipper by running this from the directory where you want the project created:
@@ -109,7 +112,7 @@ docker compose down
 ### Method 2
 
 > [!NOTE]
-> This method is for an existing Laravel application. If you haven't created one yet, use Skipper installer above or follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project). Run the steps below from your Laravel project's root directory.
+> This method is for an existing Laravel application and requires PHP and Composer to be installed on your host machine. If you haven't created one yet, follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project) and run the steps below from your Laravel project's root directory. Alternatively, skip these steps and use the Skipper installer above to create a new application without installing PHP or Composer on your host machine.
 
 #### 1. Laravel Octane
 
@@ -120,7 +123,7 @@ composer require laravel/octane --dev
 ```
 
 > [!NOTE]
-> Laravel Octane is required to integrate the Laravel application with Skipper’s FrankenPHP runtime.
+> Laravel Octane is required to integrate the Laravel application with Skipper's FrankenPHP runtime.
 
 > [!WARNING]
 > Only install Octane as a Composer dependency. Don't run `php artisan octane:install` or manually start an Octane server; Skipper manages the server setup and startup.
