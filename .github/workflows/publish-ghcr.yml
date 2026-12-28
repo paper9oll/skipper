@@ -20,10 +20,71 @@ permissions:
   contents: read
 
 jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run_builds: ${{ steps.detect.outputs.run_builds }}
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect build-relevant changes
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          run_builds=true
+          if [[ "$EVENT_NAME" == "push" || "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base_sha="$PR_BASE_SHA"
+              head_sha="$PR_HEAD_SHA"
+            else
+              base_sha="$PUSH_BEFORE"
+              head_sha="$PUSH_SHA"
+            fi
+
+            if [[ -n "$base_sha" && ! "$base_sha" =~ ^0+$ ]]; then
+              if git diff --no-renames --name-only -z "$base_sha" "$head_sha" > "$RUNNER_TEMP/changed-files"; then
+                run_builds=false
+                found_changes=false
+                while IFS= read -r -d '' file; do
+                  found_changes=true
+                  case "$file" in
+                    .gitignore|.prettierrc|LICENSE|README.md) ;;
+                    *) run_builds=true; break ;;
+                  esac
+                done < "$RUNNER_TEMP/changed-files"
+
+                # An empty diff should fail open.
+                if [[ "$found_changes" != "true" ]]; then
+                  run_builds=true
+                fi
+              else
+                echo "Could not compare event commits; running build jobs to fail safe."
+                run_builds=true
+              fi
+            fi
+          fi
+
+          echo "run_builds=${run_builds}" >> "$GITHUB_OUTPUT"
+
   check-sqlsrv-version:
     if: >-
+      needs.detect-changes.outputs.run_builds == 'true' &&
+      (
       github.event_name == 'schedule' ||
       (github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
+      )
+    needs: detect-changes
     runs-on: ubuntu-latest
     outputs:
       publish: ${{ steps.check.outputs.publish }}
@@ -111,6 +172,7 @@ jobs:
 
   build-php-8_4:
     needs:
+      - detect-changes
       - check-sqlsrv-version
       - update-dockerfile
     if: >-
@@ -123,9 +185,11 @@ jobs:
     with:
       source-ref: ${{ github.sha }}
       publish-image: false
+      run-builds: ${{ needs.detect-changes.outputs.run_builds == 'true' }}
 
   build-php-8_5:
     needs:
+      - detect-changes
       - check-sqlsrv-version
       - update-dockerfile
     if: >-
@@ -138,6 +202,7 @@ jobs:
     with:
       source-ref: ${{ github.sha }}
       publish-image: false
+      run-builds: ${{ needs.detect-changes.outputs.run_builds == 'true' }}
 
   release-php-8_4:
     needs:
