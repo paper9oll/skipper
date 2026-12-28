@@ -1,0 +1,146 @@
+name: Update SQLSRV drivers
+
+on:
+  schedule:
+    - cron: '0 1 1 * *'
+  workflow_dispatch:
+
+concurrency:
+  group: update-sqlsrv
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check-sqlsrv-version:
+    runs-on: ubuntu-latest
+    outputs:
+      update_available: ${{ steps.check.outputs.update_available }}
+      latest_version: ${{ steps.check.outputs.latest_version }}
+      check_complete: ${{ steps.check.outputs.check_complete }}
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Check SQLSRV version
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          current_version="$(sed -n 's/^ARG SQLSRV_VERSION=//p' Dockerfile | head -n 1)"
+          http_status="$(curl --silent --show-error \
+            --output "$RUNNER_TEMP/msphpsql-latest-release.json" \
+            --write-out '%{http_code}' \
+            https://api.github.com/repos/microsoft/msphpsql/releases/latest)"
+
+          if [[ "$http_status" == "403" ]]; then
+            echo "SQLSRV release API returned HTTP 403; leaving the pinned version unchanged."
+            echo "update_available=false" >> "$GITHUB_OUTPUT"
+            echo "check_complete=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$http_status" != "200" ]]; then
+            echo "Could not determine latest SQLSRV version: GitHub API returned HTTP ${http_status}." >&2
+            exit 1
+          fi
+
+          latest_tag="$(jq --raw-output '.tag_name' "$RUNNER_TEMP/msphpsql-latest-release.json")"
+          latest_version="${latest_tag#v}"
+          if [[ -z "$current_version" || -z "$latest_version" || "$latest_version" == "null" ]]; then
+            echo "Could not determine current and latest SQLSRV versions." >&2
+            exit 1
+          fi
+
+          newest_version="$(printf '%s\n%s\n' "$current_version" "$latest_version" | sort -V | tail -n 1)"
+          update_available=false
+          if [[ "$latest_version" != "$current_version" && "$newest_version" == "$latest_version" ]]; then
+            update_available=true
+          fi
+
+          echo "update_available=${update_available}" >> "$GITHUB_OUTPUT"
+          echo "latest_version=${latest_version}" >> "$GITHUB_OUTPUT"
+          echo "check_complete=true" >> "$GITHUB_OUTPUT"
+
+  open-update-pr:
+    needs: check-sqlsrv-version
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.check-sqlsrv-version.outputs.update_available == 'true'
+    environment: sqlsrv-updater
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Update Dockerfile SQLSRV version
+        env:
+          LATEST_VERSION: ${{ needs.check-sqlsrv-version.outputs.latest_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i "s/^ARG SQLSRV_VERSION=.*/ARG SQLSRV_VERSION=${LATEST_VERSION}/" Dockerfile
+
+      - name: Create or update SQLSRV pull request
+        id: pull-request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.SQLSRV_UPDATER_TOKEN }}
+          base: main
+          branch: automation/update-sqlsrv
+          delete-branch: true
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          commit-message: 'chore: update SQLSRV drivers to ${{ needs.check-sqlsrv-version.outputs.latest_version }}'
+          title: 'chore: update SQLSRV drivers to ${{ needs.check-sqlsrv-version.outputs.latest_version }}'
+          body: |
+            Updates the SQLSRV and PDO_SQLSRV driver pin to `${{ needs.check-sqlsrv-version.outputs.latest_version }}`.
+
+            This PR was created automatically and will merge after the required checks pass.
+
+      - name: Enable squash auto-merge
+        if: steps.pull-request.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.SQLSRV_UPDATER_TOKEN }}
+          PR_NUMBER: ${{ steps.pull-request.outputs.pull-request-number }}
+        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash
+
+  close-stale-update-pr:
+    needs: check-sqlsrv-version
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.check-sqlsrv-version.outputs.check_complete == 'true' &&
+      needs.check-sqlsrv-version.outputs.update_available != 'true'
+    environment: sqlsrv-updater
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Close stale SQLSRV update pull requests
+        env:
+          GH_TOKEN: ${{ secrets.SQLSRV_UPDATER_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          pull_requests="$(gh pr list \
+            --repo "$GITHUB_REPOSITORY" \
+            --state open \
+            --base main \
+            --head automation/update-sqlsrv \
+            --json number \
+            --jq '.[].number')"
+          while IFS= read -r pull_request; do
+            if [[ -n "$pull_request" ]]; then
+              gh pr close "$pull_request" \
+                --repo "$GITHUB_REPOSITORY" \
+                --comment "The SQLSRV pin is no longer behind the latest upstream release."
+            fi
+          done <<< "$pull_requests"

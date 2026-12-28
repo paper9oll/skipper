@@ -20,166 +20,144 @@ permissions:
   contents: read
 
 jobs:
-  check-sqlsrv-version:
-    if: >-
-      github.event_name == 'schedule' ||
-      (github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
+  detect-changes:
     runs-on: ubuntu-latest
     outputs:
-      publish: ${{ steps.check.outputs.publish }}
-      update_available: ${{ steps.check.outputs.update_available }}
-      latest_version: ${{ steps.check.outputs.latest_version }}
-
+      run_builds: ${{ steps.detect.outputs.run_builds }}
     steps:
-      - name: Check out repository
+      - name: Check out repository history
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Check SQLSRV version and publish eligibility
-        id: check
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          current_version="$(sed -n 's/^ARG SQLSRV_VERSION=//p' Dockerfile | head -n 1)"
-          latest_tag="$(curl --fail --silent --show-error \
-            https://api.github.com/repos/microsoft/msphpsql/releases/latest \
-            | jq --raw-output '.tag_name')"
-          latest_version="${latest_tag#v}"
-
-          if [[ -z "$current_version" || -z "$latest_version" || "$latest_version" == "null" ]]; then
-            echo "Could not determine current and latest SQLSRV versions." >&2
-            exit 1
-          fi
-
-          newest_version="$(printf '%s\n%s\n' "$current_version" "$latest_version" | sort -V | tail -n 1)"
-          publish=false
-          update_available=false
-
-          if [[ "$latest_version" != "$current_version" && "$newest_version" == "$latest_version" ]]; then
-            update_available=true
-          fi
-
-          publish=true
-          echo "publish=${publish}" >> "$GITHUB_OUTPUT"
-          echo "update_available=${update_available}" >> "$GITHUB_OUTPUT"
-          echo "latest_version=${latest_version}" >> "$GITHUB_OUTPUT"
-
-  update-dockerfile:
-    needs: check-sqlsrv-version
-    if: needs.check-sqlsrv-version.outputs.update_available == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      image_sha: ${{ steps.update.outputs.image_sha }}
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Update Dockerfile and push SQLSRV version
-        id: update
+      - name: Detect build-relevant changes
+        id: detect
         env:
-          LATEST_VERSION: ${{ needs.check-sqlsrv-version.outputs.latest_version }}
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
           set -euo pipefail
 
-          sed -i "s/^ARG SQLSRV_VERSION=.*/ARG SQLSRV_VERSION=${LATEST_VERSION}/" Dockerfile
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Dockerfile
-          git commit -m "chore: update SQLSRV drivers to ${LATEST_VERSION}"
-          git push
+          run_builds=true
+          if [[ "$EVENT_NAME" == "push" || "$EVENT_NAME" == "pull_request" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base_sha="$PR_BASE_SHA"
+              head_sha="$PR_HEAD_SHA"
+            else
+              base_sha="$PUSH_BEFORE"
+              head_sha="$PUSH_SHA"
+            fi
 
-          echo "image_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            if [[ -n "$base_sha" && ! "$base_sha" =~ ^0+$ ]]; then
+              if git diff --no-renames --name-only -z "$base_sha" "$head_sha" > "$RUNNER_TEMP/changed-files"; then
+                run_builds=false
+                found_changes=false
+                while IFS= read -r -d '' file; do
+                  found_changes=true
+                  case "$file" in
+                    .gitignore|.prettierrc|README.md) ;;
+                    *) run_builds=true; break ;;
+                  esac
+                done < "$RUNNER_TEMP/changed-files"
+
+                # An empty diff should fail open.
+                if [[ "$found_changes" != "true" ]]; then
+                  run_builds=true
+                fi
+              else
+                echo "Could not compare event commits; running build jobs to fail safe."
+                run_builds=true
+              fi
+            fi
+          fi
+
+          echo "run_builds=${run_builds}" >> "$GITHUB_OUTPUT"
 
   build-php-8_4:
-    needs:
-      - check-sqlsrv-version
-      - update-dockerfile
+    needs: detect-changes
     if: >-
       always() &&
-      needs.check-sqlsrv-version.result == 'skipped' &&
-      needs.update-dockerfile.result == 'skipped'
+      (
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'push' && github.ref_name == 'dev') ||
+        (github.event_name == 'workflow_dispatch' && github.ref_name != 'main')
+      )
     permissions:
       contents: read
     uses: ./.github/workflows/build-php-8.4.yml
     with:
       source-ref: ${{ github.sha }}
       publish-image: false
+      run-builds: ${{ needs.detect-changes.outputs.run_builds != 'false' }}
 
   build-php-8_5:
-    needs:
-      - check-sqlsrv-version
-      - update-dockerfile
+    needs: detect-changes
     if: >-
       always() &&
-      needs.check-sqlsrv-version.result == 'skipped' &&
-      needs.update-dockerfile.result == 'skipped'
+      (
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'push' && github.ref_name == 'dev') ||
+        (github.event_name == 'workflow_dispatch' && github.ref_name != 'main')
+      )
     permissions:
       contents: read
     uses: ./.github/workflows/build-php-8.5.yml
     with:
       source-ref: ${{ github.sha }}
       publish-image: false
+      run-builds: ${{ needs.detect-changes.outputs.run_builds != 'false' }}
 
   release-php-8_4:
-    needs:
-      - check-sqlsrv-version
-      - update-dockerfile
+    needs: detect-changes
     if: >-
       always() &&
-      needs.check-sqlsrv-version.result == 'success' &&
-      needs.check-sqlsrv-version.outputs.publish == 'true' &&
+      needs.detect-changes.result == 'success' &&
+      needs.detect-changes.outputs.run_builds == 'true' &&
       (
-        (needs.check-sqlsrv-version.outputs.update_available == 'true' && needs.update-dockerfile.result == 'success') ||
-        (needs.check-sqlsrv-version.outputs.update_available != 'true' && needs.update-dockerfile.result == 'skipped')
+        github.event_name == 'schedule' ||
+        (github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
       )
     permissions:
       contents: read
       packages: write
-    secrets: inherit
     uses: ./.github/workflows/build-php-8.4.yml
     with:
-      source-ref: ${{ needs.update-dockerfile.outputs.image_sha || github.sha }}
+      source-ref: ${{ github.sha }}
       publish-image: true
+      run-builds: true
 
   release-php-8_5:
-    needs:
-      - check-sqlsrv-version
-      - update-dockerfile
+    needs: detect-changes
     if: >-
       always() &&
-      needs.check-sqlsrv-version.result == 'success' &&
-      needs.check-sqlsrv-version.outputs.publish == 'true' &&
+      needs.detect-changes.result == 'success' &&
+      needs.detect-changes.outputs.run_builds == 'true' &&
       (
-        (needs.check-sqlsrv-version.outputs.update_available == 'true' && needs.update-dockerfile.result == 'success') ||
-        (needs.check-sqlsrv-version.outputs.update_available != 'true' && needs.update-dockerfile.result == 'skipped')
+        github.event_name == 'schedule' ||
+        (github.ref_name == 'main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'))
       )
     permissions:
       contents: read
       packages: write
-    secrets: inherit
     uses: ./.github/workflows/build-php-8.5.yml
     with:
-      source-ref: ${{ needs.update-dockerfile.outputs.image_sha || github.sha }}
+      source-ref: ${{ github.sha }}
       publish-image: true
+      run-builds: true
 
   publish:
     needs:
-      - check-sqlsrv-version
-      - update-dockerfile
+      - detect-changes
       - release-php-8_4
       - release-php-8_5
     if: >-
       always() &&
-      needs.check-sqlsrv-version.result == 'success' &&
-      needs.check-sqlsrv-version.outputs.publish == 'true' &&
-      (
-        (needs.check-sqlsrv-version.outputs.update_available == 'true' && needs.update-dockerfile.result == 'success') ||
-        (needs.check-sqlsrv-version.outputs.update_available != 'true' && needs.update-dockerfile.result == 'skipped')
-      ) &&
+      needs.detect-changes.result == 'success' &&
+      needs.detect-changes.outputs.run_builds == 'true' &&
       needs.release-php-8_4.result == 'success' &&
       needs.release-php-8_5.result == 'success'
     runs-on: ubuntu-latest
@@ -212,7 +190,7 @@ jobs:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=php${{ matrix.php-version }}
-            type=raw,value=sha-${{ needs.update-dockerfile.outputs.image_sha || github.sha }}-php${{ matrix.php-version }}
+            type=raw,value=sha-${{ github.sha }}-php${{ matrix.php-version }}
             type=raw,value=latest,enable=${{ matrix.php-version == '8.5' }}
 
       - name: Assemble and tag multi-platform image
