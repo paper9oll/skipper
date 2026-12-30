@@ -7,6 +7,9 @@ ARG REDIS_VERSION=6.3.0
 
 WORKDIR /app
 
+RUN groupadd --gid 1000 sail \
+    && useradd --uid 1000 --gid sail --create-home --shell /bin/bash sail
+
 COPY LICENSE /usr/share/doc/skipper/LICENSE
 COPY THIRD_PARTY_NOTICES.md /usr/share/doc/skipper/THIRD_PARTY_NOTICES.md
 

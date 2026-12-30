@@ -6,6 +6,9 @@ Skipper is a FrankenPHP-based development image for Laravel with Microsoft SQL S
 
 ### Method 1
 
+> [!NOTE]
+> This method creates a new Laravel application and sets up Skipper without requiring PHP or Composer to be installed on your host machine. If you already have a Laravel application, use Method 2 instead.
+
 #### 1. Skipper installer
 
 Create a fresh Laravel application and start Skipper by running this from the directory where you want the project created:
@@ -44,6 +47,19 @@ VITE_PORT=5173
 - Set `APP_PORT` to another port if port 80 is already in use on your host.
 - Set `VITE_PORT` to another port if port 5173 is already in use on your host.
 
+Configure the container user IDs:
+
+```env
+WWWUSER=1000
+WWWGROUP=1000
+```
+
+- Set `WWWUSER` to the values of `id -u` on your host.
+- Set `WWWGROUP` to the values of `id -g` on your host.
+
+> [!TIP]
+> Run `id -u` and `id -g` on your host's terminal to get the values.
+
 Configure the SQL Server connection:
 
 ```env
@@ -51,7 +67,6 @@ DB_PORT=1433
 DB_DATABASE=laravel
 DB_USERNAME=laravel
 DB_PASSWORD=YOUR-EXISTING-STRONG-PASSWORD
-
 DB_ENCRYPT=yes
 DB_TRUST_SERVER_CERTIFICATE=true
 ```
@@ -109,7 +124,7 @@ docker compose down
 ### Method 2
 
 > [!NOTE]
-> This method is for an existing Laravel application. If you haven't created one yet, use Skipper installer above or follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project). Run the steps below from your Laravel project's root directory.
+> This method is for an existing Laravel application and requires PHP and Composer to be installed on your host machine. If you haven't created one yet, follow the [Laravel installation guide](https://laravel.com/php/docs/installation#creating-a-laravel-project) and run the steps below from your Laravel project's root directory. Alternatively, skip these steps and use the Skipper installer above to create a new application without installing PHP or Composer on your host machine.
 
 #### 1. Laravel Octane
 
@@ -120,7 +135,7 @@ composer require laravel/octane --dev
 ```
 
 > [!NOTE]
-> Laravel Octane is required to integrate the Laravel application with Skipper’s FrankenPHP runtime.
+> Laravel Octane is required to integrate the Laravel application with Skipper's FrankenPHP runtime.
 
 > [!WARNING]
 > Only install Octane as a Composer dependency. Don't run `php artisan octane:install` or manually start an Octane server; Skipper manages the server setup and startup.
@@ -147,15 +162,28 @@ The SQL Server image uses the `:2025-latest` tag, which runs SQL Server 2025. To
 
 #### 3. Configure `.env`
 
-Configure the application connection by adding the settings in the `.env` file with the following:
+Configure the application connection by updating the `.env` file with the following:
 
 ```env
 APP_PORT=80
 VITE_PORT=5173
 ```
 
-- Optionally, set `APP_PORT` to another port if port 80 is already in use on your host.
+- Set `APP_PORT` to another port if port 80 is already in use on your host.
 - Optionally, set `VITE_PORT` to another port if port 5173 is already in use on your host.
+
+Configure the container user IDs by updating the `.env` with the following:
+
+```env
+WWWUSER=1000
+WWWGROUP=1000
+```
+
+- Set `WWWUSER` to the values of `id -u` on your host.
+- Set `WWWGROUP` to the values of `id -g` on your host.
+
+> [!TIP]
+> Run `id -u` and `id -g` on your host's terminal to get the values.
 
 Configure the SQL Server connection by replacing the database settings in the `.env` file with the following:
 
@@ -165,7 +193,6 @@ DB_DATABASE=laravel
 DB_USERNAME=laravel
 DB_PASSWORD=
 DB_ROOT_PASSWORD=
-
 DB_ENCRYPT=yes
 DB_TRUST_SERVER_CERTIFICATE=true
 ```
