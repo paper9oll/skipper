@@ -2,6 +2,8 @@ services:
   laravel.test:
     image: ghcr.io/paper9oll/skipper:latest
     environment:
+      WWWUSER: '${WWWUSER:-1000}'
+      WWWGROUP: '${WWWGROUP:-1000}'
       DB_CONNECTION: sqlsrv
       DB_HOST: sqlsrv
       DB_PORT: 1433

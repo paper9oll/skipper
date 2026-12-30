@@ -79,6 +79,17 @@ project_dir="$project_root/$app_name"
 uid=$(id -u)
 gid=$(id -g)
 
+valid_id() {
+    case "$1" in
+        ""|*[!0-9]*) return 1 ;;
+    esac
+
+    [ "$1" -ge 1 ] 2>/dev/null && [ "$1" -le 2147483647 ] 2>/dev/null
+}
+
+valid_id "$uid" && valid_id "$gid" ||
+    fail "The installer requires non-root UID and GID values between 1 and 2147483647."
+
 port_in_use() {
     port=$1
 
@@ -158,6 +169,8 @@ docker run --rm \
     --user "$uid:$gid" \
     -e "APP_PORT=$app_port" \
     -e VITE_PORT=5173 \
+    -e "WWWUSER=$uid" \
+    -e "WWWGROUP=$gid" \
     -v "$project_dir:/app" \
     -w /app \
     --entrypoint php \
@@ -277,6 +290,8 @@ if ($app_url === "" || preg_match("#^https?://localhost(?::[0-9]+)?$#", $app_url
 
 set_key($lines, "APP_PORT", $port, "APP_URL");
 set_key($lines, "VITE_PORT", getenv("VITE_PORT"), "VITE_APP_NAME");
+set_key($lines, "WWWUSER", getenv("WWWUSER"));
+set_key($lines, "WWWGROUP", getenv("WWWGROUP"));
 set_key($lines, "DB_CONNECTION", "sqlsrv");
 set_key($lines, "DB_PORT", key_value($lines, "DB_PORT") ?: "1433");
 set_key($lines, "DB_DATABASE", key_value($lines, "DB_DATABASE") ?: "laravel");

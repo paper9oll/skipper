@@ -47,6 +47,19 @@ VITE_PORT=5173
 - Set `APP_PORT` to another port if port 80 is already in use on your host.
 - Set `VITE_PORT` to another port if port 5173 is already in use on your host.
 
+Configure the container user IDs:
+
+```env
+WWWUSER=1000
+WWWGROUP=1000
+```
+
+- Set `WWWUSER` to the values of `id -u` on your host.
+- Set `WWWGROUP` to the values of `id -g` on your host.
+
+> [!TIP]
+> Run `id -u` and `id -g` on your host's terminal to get the values.
+
 Configure the SQL Server connection:
 
 ```env
@@ -54,7 +67,6 @@ DB_PORT=1433
 DB_DATABASE=laravel
 DB_USERNAME=laravel
 DB_PASSWORD=YOUR-EXISTING-STRONG-PASSWORD
-
 DB_ENCRYPT=yes
 DB_TRUST_SERVER_CERTIFICATE=true
 ```
@@ -150,15 +162,28 @@ The SQL Server image uses the `:2025-latest` tag, which runs SQL Server 2025. To
 
 #### 3. Configure `.env`
 
-Configure the application connection by adding the settings in the `.env` file with the following:
+Configure the application connection by updating the `.env` file with the following:
 
 ```env
 APP_PORT=80
 VITE_PORT=5173
 ```
 
-- Optionally, set `APP_PORT` to another port if port 80 is already in use on your host.
+- Set `APP_PORT` to another port if port 80 is already in use on your host.
 - Optionally, set `VITE_PORT` to another port if port 5173 is already in use on your host.
+
+Configure the container user IDs by updating the `.env` with the following:
+
+```env
+WWWUSER=1000
+WWWGROUP=1000
+```
+
+- Set `WWWUSER` to the values of `id -u` on your host.
+- Set `WWWGROUP` to the values of `id -g` on your host.
+
+> [!TIP]
+> Run `id -u` and `id -g` on your host's terminal to get the values.
 
 Configure the SQL Server connection by replacing the database settings in the `.env` file with the following:
 
@@ -168,7 +193,6 @@ DB_DATABASE=laravel
 DB_USERNAME=laravel
 DB_PASSWORD=
 DB_ROOT_PASSWORD=
-
 DB_ENCRYPT=yes
 DB_TRUST_SERVER_CERTIFICATE=true
 ```

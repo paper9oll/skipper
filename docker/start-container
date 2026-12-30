@@ -2,6 +2,40 @@
 
 set -Eeuo pipefail
 
+validate_id() {
+    local name=$1
+    local value=${!name:-1000}
+
+    if [[ ! "$value" =~ ^[0-9]{1,10}$ ]] || (( 10#$value == 0 || 10#$value > 2147483647 )); then
+        printf '%s must be a numeric ID between 1 and 2147483647.\n' "$name" >&2
+        exit 1
+    fi
+
+    printf '%s' "$((10#$value))"
+}
+
+www_user=$(validate_id WWWUSER)
+www_group=$(validate_id WWWGROUP)
+
+current_group=$(id -g sail)
+if [[ "$www_group" != "$current_group" ]]; then
+    existing_group=$(getent group "$www_group" || true)
+    if [[ -n "$existing_group" && "${existing_group%%:*}" != "sail" ]]; then
+        printf 'WWWGROUP %s is already assigned to group %s.\n' "$www_group" "${existing_group%%:*}" >&2
+        exit 1
+    fi
+
+    groupmod --gid "$www_group" sail
+fi
+
+existing_user=$(getent passwd "$www_user" || true)
+if [[ -n "$existing_user" && "${existing_user%%:*}" != "sail" ]]; then
+    printf 'WWWUSER %s is already assigned to user %s.\n' "$www_user" "${existing_user%%:*}" >&2
+    exit 1
+fi
+
+usermod --uid "$www_user" --gid "$www_group" sail
+
 if [[ "${DB_CONNECTION:-}" == "sqlsrv" ]]; then
     required_variables=(
         DB_HOST
