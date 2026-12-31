@@ -161,4 +161,4 @@ fi
 
 unset DB_ROOT_USERNAME DB_ROOT_PASSWORD
 
-exec "$@"
+exec gosu sail "$@"
