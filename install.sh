@@ -79,17 +79,6 @@ project_dir="$project_root/$app_name"
 uid=$(id -u)
 gid=$(id -g)
 
-valid_id() {
-    case "$1" in
-        ""|*[!0-9]*) return 1 ;;
-    esac
-
-    [ "$1" -ge 1 ] 2>/dev/null && [ "$1" -le 2147483647 ] 2>/dev/null
-}
-
-valid_id "$uid" && valid_id "$gid" ||
-    fail "The installer requires non-root UID and GID values between 1 and 2147483647."
-
 port_in_use() {
     port=$1
 
@@ -169,8 +158,6 @@ docker run --rm \
     --user "$uid:$gid" \
     -e "APP_PORT=$app_port" \
     -e VITE_PORT=5173 \
-    -e "WWWUSER=$uid" \
-    -e "WWWGROUP=$gid" \
     -v "$project_dir:/app" \
     -w /app \
     --entrypoint php \
@@ -226,6 +213,23 @@ function set_key(array &$lines, string $key, string $value, ?string $anchor = nu
         $lines[] = "";
     }
     $lines[] = $line;
+}
+
+function set_sail_ids(array &$lines): void {
+    foreach (["WWWUSER", "WWWGROUP"] as $key) {
+        foreach (array_reverse(key_matches($lines, $key)) as $index) {
+            array_splice($lines, $index, 1);
+        }
+    }
+
+    $anchors = key_matches($lines, "BCRYPT_ROUNDS", true);
+    if (!$anchors) {
+        fwrite(STDERR, "Could not find BCRYPT_ROUNDS in .env.\n");
+        exit(1);
+    }
+
+    $index = $anchors[count($anchors) - 1] + 1;
+    array_splice($lines, $index, 0, ["", "WWWUSER=1000", "WWWGROUP=1000"]);
 }
 
 function valid_password(string $password): bool {
@@ -290,8 +294,7 @@ if ($app_url === "" || preg_match("#^https?://localhost(?::[0-9]+)?$#", $app_url
 
 set_key($lines, "APP_PORT", $port, "APP_URL");
 set_key($lines, "VITE_PORT", getenv("VITE_PORT"), "VITE_APP_NAME");
-set_key($lines, "WWWUSER", getenv("WWWUSER"));
-set_key($lines, "WWWGROUP", getenv("WWWGROUP"));
+set_sail_ids($lines);
 set_key($lines, "DB_CONNECTION", "sqlsrv");
 set_key($lines, "DB_PORT", key_value($lines, "DB_PORT") ?: "1433");
 set_key($lines, "DB_DATABASE", key_value($lines, "DB_DATABASE") ?: "laravel");
