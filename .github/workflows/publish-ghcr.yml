@@ -196,8 +196,9 @@ jobs:
       - name: Assemble and tag multi-platform image
         env:
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
-          AMD64_IMAGE: ghcr.io/${{ github.repository }}:stage-${{ github.run_id }}-${{ github.run_attempt }}-php${{ matrix.php-version }}-amd64
-          ARM64_IMAGE: ghcr.io/${{ github.repository }}:stage-${{ github.run_id }}-${{ github.run_attempt }}-php${{ matrix.php-version }}-arm64
+          AMD64_DIGEST: ${{ matrix.php-version == '8.4' && needs.release-php-8_4.outputs.amd64-digest || needs.release-php-8_5.outputs.amd64-digest }}
+          ARM64_DIGEST: ${{ matrix.php-version == '8.4' && needs.release-php-8_4.outputs.arm64-digest || needs.release-php-8_5.outputs.arm64-digest }}
+          IMAGE_NAME: ghcr.io/${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
@@ -211,5 +212,5 @@ jobs:
 
           docker buildx imagetools create \
             "${tag_args[@]}" \
-            "$AMD64_IMAGE" \
-            "$ARM64_IMAGE"
+            "${IMAGE_NAME}@${AMD64_DIGEST}" \
+            "${IMAGE_NAME}@${ARM64_DIGEST}"
