@@ -87,11 +87,15 @@ Install [Laravel Sail](https://laravel.com/php/docs/sail) by running:
 docker compose exec laravel.test composer require laravel/sail --dev
 ```
 
-You can also set up a shell alias to run Sail commands more easily:
+You can also set up a shell alias in your shell configuration file to run Sail commands more easily.
+
+Add this alias to `~/.zshrc` or `~/.bashrc`:
 
 ```sh
 alias sail='sh $([ -f sail ] && echo sail || echo vendor/bin/sail)'
 ```
+
+Reload the file for your shell (`source ~/.zshrc` or `source ~/.bashrc`), or open a new terminal.
 
 > [!NOTE]
 > Use `php artisan sail:add` to add optional services to this Compose setup. Sail's CLI can also manage the stack and run commands in the app container. Keep `laravel.test` pointed at the Skipper image.
@@ -223,11 +227,15 @@ Install [Laravel Sail](https://laravel.com/php/docs/sail) by running:
 docker compose exec laravel.test composer require laravel/sail --dev
 ```
 
-You can also set up a shell alias to run Sail commands more easily:
+You can also set up a shell alias in your shell configuration file to run Sail commands more easily.
+
+Add this alias to `~/.zshrc` or `~/.bashrc`:
 
 ```sh
 alias sail='sh $([ -f sail ] && echo sail || echo vendor/bin/sail)'
 ```
+
+Reload the file for your shell (`source ~/.zshrc` or `source ~/.bashrc`), or open a new terminal.
 
 > [!NOTE]
 > Use `php artisan sail:add` to add optional services to this Compose setup. Sail's CLI can also manage the stack and run commands in the app container. Keep `laravel.test` pointed at the Skipper image.
