@@ -64,7 +64,7 @@ jobs:
           staging_pattern = re.compile(r"^stage-")
 
           with open(versions_path, encoding="utf-8") as source:
-              versions = [json.loads(json.loads(line)) for line in source if line.strip()]
+              versions = [json.loads(line) for line in source if line.strip()]
 
           protected = []
           candidates = []
