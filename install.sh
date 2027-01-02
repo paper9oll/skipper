@@ -153,6 +153,10 @@ if [ "$sql_server_version" = 2022 ] || [ "$php_option_seen" -eq 1 ]; then
     mv "$compose_tmp" "$project_dir/docker-compose.yml"
 fi
 
+printf 'Adding VS Code Dev Container configuration...\n'
+mkdir -p "$project_dir/.devcontainer"
+curl -fsSL "$raw_base/.devcontainer/devcontainer.json" -o "$project_dir/.devcontainer/devcontainer.json"
+
 printf 'Configuring Laravel and SQL Server...\n'
 docker run --rm \
     --user "$uid:$gid" \
